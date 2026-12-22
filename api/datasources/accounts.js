@@ -8,9 +8,9 @@ class Accounts extends MongoDataSource {
       name,
       balance,
       userId,
-      transactions: []
+      transactions: [],
     });
-    return await this.findOneById(result.insertedId);
+    return await this.findOneById(result.insertedId.toString());
   }
 
   // Read methods
@@ -19,7 +19,9 @@ class Accounts extends MongoDataSource {
   }
 
   async getAccount(accountId, userId) {
-    return this.findByFields({ _id: accountId, userId }).then(documents => documents?.[0]);
+    return this.findByFields({ _id: accountId, userId }).then(
+      (documents) => documents?.[0],
+    );
   }
 
   // Update methods
@@ -31,9 +33,9 @@ class Accounts extends MongoDataSource {
         $set: {
           name,
           balance,
-          transactions
-        }
-      }
+          transactions,
+        },
+      },
     );
     return await this.findOneById(accountId);
   }
