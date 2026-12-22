@@ -103,6 +103,7 @@ describe('Account Queries', () => {
     ];
     mockDb = {
       addAccount: vi.fn().mockResolvedValue(mockAccounts[0]),
+      deleteAccount: vi.fn().mockResolvedValue({ _id: mockAccounts[0]._id }),
       getAccount: vi.fn().mockResolvedValue(mockAccounts[0]),
       getAccounts: vi.fn().mockResolvedValue(mockAccounts),
       updateAccount: vi.fn().mockResolvedValue(mockAccounts[0]),
@@ -223,6 +224,29 @@ describe('Account Queries', () => {
           balance: mockAccounts[0].balance,
           name: mockAccounts[0].name,
           transactions: mockAccounts[0].transactions,
+        },
+      });
+    }
+  });
+
+  it('deletes an account', async () => {
+    const response = await server.executeOperation(
+      {
+        query: DELETE_ACCOUNT,
+        variables: { accountId: mockAccounts[0]._id },
+      },
+      {
+        // Inject mocked data sources or auth context
+        contextValue: { dataSources: { accounts: mockDb } },
+      },
+    );
+
+    expect(response.body.kind).toBe('single');
+    if (response.body.kind === 'single') {
+      expect(response.body.singleResult.errors).toBeUndefined();
+      expect(response.body.singleResult.data).toEqual({
+        deleteAccount: {
+          _id: mockAccounts[0]._id,
         },
       });
     }
