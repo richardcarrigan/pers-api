@@ -15,6 +15,8 @@ class Accounts extends MongoDataSource {
 
   // Read methods
   async getAccounts(userId) {
+    const result = await this.findByFields({ userId });
+    console.log('getAccounts result:', result);
     return await this.findByFields({ userId });
   }
 
