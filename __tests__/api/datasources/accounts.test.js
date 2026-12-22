@@ -29,6 +29,56 @@ export const GET_ACCOUNT = `#graphql
   }
 `;
 
+export const ADD_ACCOUNT = `#graphql
+  mutation AddAccount($name: String!, $balance: Float!, $userId: String!) {
+    addAccount(name: $name, balance: $balance, userId: $userId) {
+      _id
+      balance
+      name
+      transactions {
+        amount
+        description
+        startDate
+        type
+      }
+    }
+  }
+`;
+
+export const UPDATE_ACCOUNT = `#graphql
+  mutation UpdateAccount(
+    $accountId: ID!
+    $name: String!
+    $balance: Float!
+    $transactions: [TransactionInput]!
+  ) {
+    updateAccount(
+      accountId: $accountId
+      name: $name
+      balance: $balance
+      transactions: $transactions
+    ) {
+      _id
+      balance
+      name
+      transactions {
+        amount
+        description
+        startDate
+        type
+      }
+    }
+  }
+`;
+
+export const DELETE_ACCOUNT = `#graphql
+  mutation DeleteAccount($accountId: ID!) {
+    deleteAccount(accountId: $accountId) {
+      _id
+    }
+  }
+`;
+
 describe('Account Queries', () => {
   let mockAccounts;
   let mockDb;
@@ -52,8 +102,10 @@ describe('Account Queries', () => {
       },
     ];
     mockDb = {
+      addAccount: vi.fn().mockResolvedValue(mockAccounts[0]),
       getAccount: vi.fn().mockResolvedValue(mockAccounts[0]),
       getAccounts: vi.fn().mockResolvedValue(mockAccounts),
+      updateAccount: vi.fn().mockResolvedValue(mockAccounts[0]),
     };
 
     server = new ApolloServer({ typeDefs, resolvers });
@@ -101,6 +153,72 @@ describe('Account Queries', () => {
       expect(response.body.singleResult.errors).toBeUndefined();
       expect(response.body.singleResult.data).toEqual({
         account: {
+          _id: mockAccounts[0]._id,
+          balance: mockAccounts[0].balance,
+          name: mockAccounts[0].name,
+          transactions: mockAccounts[0].transactions,
+        },
+      });
+    }
+  });
+
+  it('creates an account', async () => {
+    const newAccount = {
+      name: 'New Account',
+      balance: 1000,
+      userId: '1',
+    };
+
+    const response = await server.executeOperation(
+      {
+        query: ADD_ACCOUNT,
+        variables: newAccount,
+      },
+      {
+        // Inject mocked data sources or auth context
+        contextValue: { dataSources: { accounts: mockDb } },
+      },
+    );
+
+    expect(response.body.kind).toBe('single');
+    if (response.body.kind === 'single') {
+      expect(response.body.singleResult.errors).toBeUndefined();
+      expect(response.body.singleResult.data).toEqual({
+        addAccount: {
+          _id: mockAccounts[0]._id,
+          balance: mockAccounts[0].balance,
+          name: mockAccounts[0].name,
+          transactions: mockAccounts[0].transactions,
+        },
+      });
+    }
+  });
+
+  it('updates an account', async () => {
+    const updatedAccount = {
+      accountId: mockAccounts[0]._id,
+      name: `${mockAccounts[0].name} Updated`,
+      balance: mockAccounts[0].balance + 1000,
+      userId: '1',
+      transactions: mockAccounts[0].transactions,
+    };
+
+    const response = await server.executeOperation(
+      {
+        query: UPDATE_ACCOUNT,
+        variables: updatedAccount,
+      },
+      {
+        // Inject mocked data sources or auth context
+        contextValue: { dataSources: { accounts: mockDb } },
+      },
+    );
+
+    expect(response.body.kind).toBe('single');
+    if (response.body.kind === 'single') {
+      expect(response.body.singleResult.errors).toBeUndefined();
+      expect(response.body.singleResult.data).toEqual({
+        updateAccount: {
           _id: mockAccounts[0]._id,
           balance: mockAccounts[0].balance,
           name: mockAccounts[0].name,
