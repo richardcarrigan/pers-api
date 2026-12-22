@@ -1,5 +1,8 @@
 import { ApolloServer } from '@apollo/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MongoClient, ObjectId } from 'mongodb';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import Accounts from '../../../api/datasources/accounts';
 import resolvers from '../../../api/resolvers';
 import typeDefs from '../../../api/schema';
 
@@ -80,36 +83,53 @@ export const DELETE_ACCOUNT = `#graphql
 `;
 
 describe('Account Queries', () => {
+  let accounts;
+  let client;
+  let collection;
   let mockAccounts;
-  let mockDb;
+  let mongo;
   let server;
 
-  beforeEach(() => {
+  beforeAll(async () => {
+    mongo = await MongoMemoryServer.create();
+    client = new MongoClient(mongo.getUri());
+    await client.connect();
+
+    collection = client.db('test').collection('accounts');
+    server = new ApolloServer({ typeDefs, resolvers });
+  });
+
+  beforeEach(async () => {
     mockAccounts = [
       {
-        _id: '1',
+        _id: new ObjectId(),
         balance: 1000,
         name: 'Checking Account',
         userId: '1',
         transactions: [],
       },
       {
-        _id: '2',
+        _id: new ObjectId(),
         balance: 5000,
         name: 'Savings Account',
         userId: '1',
         transactions: [],
       },
     ];
-    mockDb = {
-      addAccount: vi.fn().mockResolvedValue(mockAccounts[0]),
-      deleteAccount: vi.fn().mockResolvedValue({ _id: mockAccounts[0]._id }),
-      getAccount: vi.fn().mockResolvedValue(mockAccounts[0]),
-      getAccounts: vi.fn().mockResolvedValue(mockAccounts),
-      updateAccount: vi.fn().mockResolvedValue(mockAccounts[0]),
-    };
+
+    await collection.deleteMany({});
+    await collection.insertMany(mockAccounts);
+
+    // Use a fresh datasource each test to avoid datasource cache affecting results.
+    accounts = new Accounts({ modelOrCollection: collection });
 
     server = new ApolloServer({ typeDefs, resolvers });
+  });
+
+  afterAll(async () => {
+    await server.stop();
+    await client.close();
+    await mongo.stop();
   });
 
   it('fetches accounts for a user', async () => {
@@ -119,8 +139,7 @@ describe('Account Queries', () => {
         variables: { userId: '1' },
       },
       {
-        // Inject mocked data sources or auth context
-        contextValue: { dataSources: { accounts: mockDb } },
+        contextValue: { dataSources: { accounts } },
       },
     );
 
@@ -129,7 +148,7 @@ describe('Account Queries', () => {
       expect(response.body.singleResult.errors).toBeUndefined();
       expect(response.body.singleResult.data).toEqual({
         accounts: mockAccounts.map(({ _id, balance, name }) => ({
-          _id,
+          _id: _id.toString(),
           balance,
           name,
         })),
@@ -141,11 +160,10 @@ describe('Account Queries', () => {
     const response = await server.executeOperation(
       {
         query: GET_ACCOUNT,
-        variables: { id: '1', userId: '1' },
+        variables: { id: mockAccounts[0]._id.toString(), userId: '1' },
       },
       {
-        // Inject mocked data sources or auth context
-        contextValue: { dataSources: { accounts: mockDb } },
+        contextValue: { dataSources: { accounts } },
       },
     );
 
@@ -154,7 +172,7 @@ describe('Account Queries', () => {
       expect(response.body.singleResult.errors).toBeUndefined();
       expect(response.body.singleResult.data).toEqual({
         account: {
-          _id: mockAccounts[0]._id,
+          _id: mockAccounts[0]._id.toString(),
           balance: mockAccounts[0].balance,
           name: mockAccounts[0].name,
           transactions: mockAccounts[0].transactions,
@@ -177,27 +195,23 @@ describe('Account Queries', () => {
       },
       {
         // Inject mocked data sources or auth context
-        contextValue: { dataSources: { accounts: mockDb } },
+        contextValue: { dataSources: { accounts } },
       },
     );
 
     expect(response.body.kind).toBe('single');
-    if (response.body.kind === 'single') {
-      expect(response.body.singleResult.errors).toBeUndefined();
-      expect(response.body.singleResult.data).toEqual({
-        addAccount: {
-          _id: mockAccounts[0]._id,
-          balance: mockAccounts[0].balance,
-          name: mockAccounts[0].name,
-          transactions: mockAccounts[0].transactions,
-        },
-      });
-    }
+    expect(response.body.singleResult.errors).toBeUndefined();
+    expect(response.body.singleResult.data.addAccount.name).toEqual(
+      newAccount.name,
+    );
+    expect(response.body.singleResult.data.addAccount.balance).toEqual(
+      newAccount.balance,
+    );
   });
 
   it('updates an account', async () => {
     const updatedAccount = {
-      accountId: mockAccounts[0]._id,
+      accountId: mockAccounts[0]._id.toString(),
       name: `${mockAccounts[0].name} Updated`,
       balance: mockAccounts[0].balance + 1000,
       userId: '1',
@@ -211,7 +225,7 @@ describe('Account Queries', () => {
       },
       {
         // Inject mocked data sources or auth context
-        contextValue: { dataSources: { accounts: mockDb } },
+        contextValue: { dataSources: { accounts } },
       },
     );
 
@@ -220,10 +234,10 @@ describe('Account Queries', () => {
       expect(response.body.singleResult.errors).toBeUndefined();
       expect(response.body.singleResult.data).toEqual({
         updateAccount: {
-          _id: mockAccounts[0]._id,
-          balance: mockAccounts[0].balance,
-          name: mockAccounts[0].name,
-          transactions: mockAccounts[0].transactions,
+          _id: updatedAccount.accountId,
+          balance: updatedAccount.balance,
+          name: updatedAccount.name,
+          transactions: updatedAccount.transactions,
         },
       });
     }
@@ -233,11 +247,11 @@ describe('Account Queries', () => {
     const response = await server.executeOperation(
       {
         query: DELETE_ACCOUNT,
-        variables: { accountId: mockAccounts[0]._id },
+        variables: { accountId: mockAccounts[0]._id.toString() },
       },
       {
         // Inject mocked data sources or auth context
-        contextValue: { dataSources: { accounts: mockDb } },
+        contextValue: { dataSources: { accounts } },
       },
     );
 
@@ -246,7 +260,7 @@ describe('Account Queries', () => {
       expect(response.body.singleResult.errors).toBeUndefined();
       expect(response.body.singleResult.data).toEqual({
         deleteAccount: {
-          _id: mockAccounts[0]._id,
+          _id: mockAccounts[0]._id.toString(),
         },
       });
     }
