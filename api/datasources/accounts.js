@@ -50,4 +50,4 @@ class Accounts extends MongoDataSource {
   }
 }
 
-module.exports = Accounts;
+export default Accounts;
