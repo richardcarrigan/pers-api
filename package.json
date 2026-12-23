@@ -4,8 +4,8 @@
   "description": "API for Pers mobile and web apps",
   "main": "api/index.js",
   "scripts": {
-    "start": "node api/index",
-    "dev": "nodemon api/index",
+    "start": "node api/index.js",
+    "dev": "nodemon api/index.js",
     "test": "vitest",
     "test:run": "vitest run"
   },
