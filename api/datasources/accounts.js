@@ -1,5 +1,5 @@
-const { MongoDataSource } = require('apollo-datasource-mongodb');
-const { ObjectId } = require('mongodb');
+import { MongoDataSource } from 'apollo-datasource-mongodb';
+import { ObjectId } from 'mongodb';
 
 class Accounts extends MongoDataSource {
   // Create methods

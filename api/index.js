@@ -1,31 +1,31 @@
 require('dotenv').config();
 
-const { MongoClient } = require('mongodb');
-const { ApolloServer } = require('@apollo/server');
-const { startStandaloneServer } = require('@apollo/server/standalone');
+import { ApolloServer } from '@apollo/server';
+import { startStandaloneServer } from '@apollo/server/standalone';
+import { MongoClient } from 'mongodb';
 
-const typeDefs = require('./schema');
-const resolvers = require('./resolvers');
-const Accounts = require('./datasources/accounts');
+import Accounts from './datasources/accounts';
+import resolvers from './resolvers';
+import typeDefs from './schema';
 
 async function startApolloServer(typeDefs, resolvers) {
-  const client = new MongoClient(
-    process.env.DB_CONNECTION_STRING
-  );
+  const client = new MongoClient(process.env.DB_CONNECTION_STRING);
   await client.connect();
 
   const server = new ApolloServer({
     typeDefs,
-    resolvers
+    resolvers,
   });
-  
+
   const { url } = await startStandaloneServer(server, {
     context: async ({ req }) => ({
       dataSources: {
-        accounts: new Accounts({ modelOrCollection: client.db().collection('accounts') })
-      }
+        accounts: new Accounts({
+          modelOrCollection: client.db().collection('accounts'),
+        }),
+      },
     }),
-    listen: { port: process.env.PORT }
+    listen: { port: process.env.PORT },
   });
 
   console.log(`
