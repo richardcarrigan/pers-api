@@ -4,6 +4,16 @@ const typeDefs = `#graphql
     expense
   }
 
+  enum TransactionSortOrder {
+    OLDEST_TO_NEWEST
+    NEWEST_TO_OLDEST
+  }
+
+  type UserSettings {
+    userId: String!
+    transactionSortOrder: TransactionSortOrder!
+  }
+
   type Account {
     _id: ID!
     balance: Float!
@@ -35,12 +45,14 @@ const typeDefs = `#graphql
     accounts(userId: String!): [Account]
     "Get a single account, provided the account's ID"
     account(id: ID!, userId: String!): Account
+    userSettings(userId: String!): UserSettings!
   }
 
   type Mutation {
     addAccount(name: String!, balance: Float!, userId: String!): Account
 
     updateAccount(accountId: ID!, name: String!, balance: Float!, transactions: [TransactionInput]!): Account
+    updateUserSettings(userId: String!, transactionSortOrder: TransactionSortOrder!): UserSettings!
 
     deleteAccount(accountId: ID!): DeleteAccountPayload
   }
