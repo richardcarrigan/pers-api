@@ -1,6 +1,7 @@
 import 'dotenv/config';
 
 import { ApolloServer, HeaderMap } from '@apollo/server';
+import type { HTTPGraphQLResponse } from '@apollo/server';
 import { startStandaloneServer } from '@apollo/server/standalone';
 import { MongoClient } from 'mongodb';
 import { resolve } from 'node:path';
@@ -11,11 +12,18 @@ import UserSettings from './datasources/userSettings.js';
 import resolvers from './resolvers.js';
 import typeDefs from './schema.js';
 
-const server = new ApolloServer({ typeDefs, resolvers });
-let serverStartPromise;
-let clientPromise;
+export interface GraphQLContext extends Record<string, unknown> {
+  dataSources?: {
+    accounts?: Accounts;
+    userSettings?: UserSettings;
+  }
+}
 
-async function startServer() {
+const server = new ApolloServer<GraphQLContext>({ typeDefs, resolvers });
+let serverStartPromise: Promise<void> | undefined;
+let clientPromise: Promise<MongoClient> | undefined;
+
+async function startServer(): Promise<void> {
   if (!serverStartPromise) {
     serverStartPromise = server.start().catch((error) => {
       serverStartPromise = undefined;
@@ -26,7 +34,7 @@ async function startServer() {
   await serverStartPromise;
 }
 
-async function getMongoClient() {
+async function getMongoClient(): Promise<MongoClient> {
   if (!process.env.DB_CONNECTION_STRING) {
     throw new Error('DB_CONNECTION_STRING is required');
   }
@@ -42,7 +50,7 @@ async function getMongoClient() {
   return clientPromise;
 }
 
-async function createContext() {
+async function createContext(): Promise<GraphQLContext> {
   const client = await getMongoClient();
   return {
     dataSources: {
@@ -56,8 +64,10 @@ async function createContext() {
   };
 }
 
-function parseGetBody(searchParams) {
-  const body = {};
+function parseGetBody(
+  searchParams: URLSearchParams,
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
 
   for (const name of ['query', 'operationName']) {
     const value = searchParams.get(name);
@@ -72,7 +82,9 @@ function parseGetBody(searchParams) {
   return body;
 }
 
-function responseHeaders(apolloHeaders) {
+function responseHeaders(
+  apolloHeaders: Iterable<[string, string]>,
+): Headers {
   const headers = new Headers();
   for (const [name, value] of apolloHeaders) {
     headers.set(name, value);
@@ -84,7 +96,7 @@ function responseHeaders(apolloHeaders) {
   return headers;
 }
 
-function createResponse(result) {
+function createResponse(result: HTTPGraphQLResponse): Response {
   const headers = responseHeaders(result.headers);
   const status = result.status ?? 200;
 
@@ -116,7 +128,7 @@ function createResponse(result) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request: Request): Promise<Response> {
     const headers = new Headers({
       'access-control-allow-origin': '*',
       'access-control-allow-methods': 'GET, POST, OPTIONS',
