@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import Accounts from './datasources/accounts.js';
+import UserSettings from './datasources/userSettings.js';
 import resolvers from './resolvers.js';
 import typeDefs from './schema.js';
 
@@ -47,6 +48,9 @@ async function createContext() {
     dataSources: {
       accounts: new Accounts({
         modelOrCollection: client.db().collection('accounts'),
+      }),
+      userSettings: new UserSettings({
+        modelOrCollection: client.db().collection('userSettings'),
       }),
     },
   };
