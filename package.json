@@ -2,12 +2,14 @@
   "name": "pers-api",
   "version": "1.0.0",
   "description": "API for Pers mobile and web apps",
-  "main": "api/index.js",
+  "main": "dist/api/index.js",
   "scripts": {
-    "start": "node api/index.js",
-    "dev": "nodemon api/index.js",
+    "build": "tsc",
+    "dev": "tsx watch api/index.ts",
+    "start": "node dist/api/index.js",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "typecheck": "tsc"
   },
   "type": "module",
   "repository": {
@@ -27,9 +29,14 @@
     "mongodb": "^8.0.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/semver": "^7.8.0",
     "dotenv": "^18.0.10",
     "mongodb-memory-server": "^12.1.0",
+    "mongoose": "^9.13.6",
     "nodemon": "^3.1.14",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
   "allowScripts": {

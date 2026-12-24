@@ -1,10 +1,18 @@
 import { ApolloServer } from '@apollo/server';
 import { MongoClient } from 'mongodb';
+import type { Collection, Document } from 'mongodb';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import UserSettings from '../../../api/datasources/userSettings';
-import resolvers from '../../../api/resolvers';
-import typeDefs from '../../../api/schema';
+import UserSettings from '../../../api/datasources/userSettings.js';
+import resolvers from '../../../api/resolvers.js';
+import typeDefs from '../../../api/schema.js';
+import type { TransactionSortOrder } from '../../../api/types.js';
+import type { GraphQLContext } from '../../../api/index.js';
+
+interface TestUserSettings extends Document {
+  _id: string;
+  transactionSortOrder: TransactionSortOrder;
+}
 
 const GET_USER_SETTINGS = `#graphql
   query GetUserSettings($userId: String!) {
@@ -31,17 +39,18 @@ const UPDATE_USER_SETTINGS = `#graphql
 `;
 
 describe('User settings', () => {
-  let client;
-  let collection;
-  let mongo;
-  let server;
-  let userSettings;
+  let client: MongoClient;
+  let collection: Collection<TestUserSettings>;
+  let mongo: MongoMemoryServer;
+  let server: ApolloServer<GraphQLContext>;
+  let userSettings: UserSettings;
 
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
     client = new MongoClient(mongo.getUri());
     await client.connect();
-    collection = client.db('test').collection('userSettings');
+    collection =
+      client.db('test').collection<TestUserSettings>('userSettings');
     server = new ApolloServer({ typeDefs, resolvers });
   });
 

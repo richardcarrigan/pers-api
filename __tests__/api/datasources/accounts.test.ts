@@ -1,10 +1,21 @@
 import { ApolloServer } from '@apollo/server';
 import { MongoClient, ObjectId } from 'mongodb';
+import type { Collection, Document } from 'mongodb';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import Accounts from '../../../api/datasources/accounts';
-import resolvers from '../../../api/resolvers';
-import typeDefs from '../../../api/schema';
+import Accounts from '../../../api/datasources/accounts.js';
+import resolvers from '../../../api/resolvers.js';
+import typeDefs from '../../../api/schema.js';
+import type { Transaction } from '../../../api/types.js';
+import type { GraphQLContext } from '../../../api/index.js';
+
+interface TestAccount extends Document {
+  _id: ObjectId;
+  balance: number;
+  name: string;
+  userId: string;
+  transactions: Transaction[];
+}
 
 export const GET_ACCOUNTS = `#graphql
   query GetAccounts($userId: String!) {
@@ -83,19 +94,19 @@ export const DELETE_ACCOUNT = `#graphql
 `;
 
 describe('Account Queries', () => {
-  let accounts;
-  let client;
-  let collection;
-  let mockAccounts;
-  let mongo;
-  let server;
+  let accounts: Accounts;
+  let client: MongoClient;
+  let collection: Collection<TestAccount>;
+  let mockAccounts: TestAccount[];
+  let mongo: MongoMemoryServer;
+  let server: ApolloServer<GraphQLContext>;
 
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
     client = new MongoClient(mongo.getUri());
     await client.connect();
 
-    collection = client.db('test').collection('accounts');
+    collection = client.db('test').collection<TestAccount>('accounts');
     server = new ApolloServer({ typeDefs, resolvers });
   });
 
